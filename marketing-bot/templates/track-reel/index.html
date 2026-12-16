@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920"><title>Track reel</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+{{FONT_FACES}}
+:root{--ink:{{INK}};--dark:{{DARK}}}
+body{margin:0;background:rgb(var(--dark))}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"General Sans","Pretendard";font-weight:500;color:var(--ink)}
+.fill{position:absolute;inset:0}
+#bg{width:1080px;height:1920px;object-fit:cover}
+#shade{background:linear-gradient(to bottom,rgb(var(--dark)/.35),rgb(var(--dark)/.05) 35%,rgb(var(--dark)/.55) 75%,rgb(var(--dark)/.75))}
+#cover{position:absolute;left:-420px;top:0;width:1920px;height:1920px}
+#cover img{width:1920px;height:1920px;display:block;box-shadow:0 60px 160px rgb(0 0 0/.45)}
+#intro{position:absolute;left:-420px;top:0;width:1920px;height:1920px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent)}
+#intro img{width:1920px;height:1920px;display:block}
+#veil{background:linear-gradient(to bottom,rgb(var(--dark)/.9) 0%,rgb(var(--dark)/.78) 22%,rgb(var(--dark)/{{VEIL_MID}}) 42%,rgb(var(--dark)/{{VEIL_MID}}) 56%,rgb(var(--dark)/{{VEIL_LOW}}) 66%,rgb(var(--dark)/.85) 88%)}
+#hook{position:absolute;left:140px;top:{{HOOK_TOP}}px;width:800px;letter-spacing:-.022em;font-size:{{HOOK_SIZE}}px;line-height:1.18;text-align:center}
+.line{position:absolute;left:30px;top:1045px;width:1020px;height:280px;display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:1.1;font-weight:600;letter-spacing:-.03em;opacity:0;white-space:nowrap}
+#name{position:absolute;left:60px;top:{{NAME_TOP}}px;width:960px;text-align:center;opacity:0}
+#name .n,#title .n{font-weight:600;letter-spacing:-.03em;line-height:1.1;font-size:{{NAME_SIZE}}px}
+#name .a,#title .a{font-size:46px;line-height:1.3;margin-top:20px}
+#title{position:absolute;left:60px;top:800px;width:960px;text-align:center}
+#cta{position:absolute;left:60px;top:1000px;width:960px;text-align:center}
+#cta .t{font-size:100px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+#cta .c{font-size:36px;font-weight:400;line-height:1.5;margin-top:26px;opacity:.94}
+#cta .m{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:32px;font-size:46px;line-height:60px}
+#cta .m img{height:46px;width:222px;display:block}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="{{DURATION}}">
+ <div id="stage" class="clip fill" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+  <img id="bg" class="fill" src="assets/bg.jpg" alt=""><div id="shade" class="fill"></div>
+  <div id="intro"><img src="assets/cover.jpg" alt=""></div>
+  <div id="cover"><img src="assets/cover.jpg" alt="Cover art"></div>
+  <div id="veil" class="fill"></div>
+  <canvas id="dust" class="fill" width="1080" height="1920"></canvas>
+  <div id="hook">{{HOOK}}</div>
+  {{TITLE}}
+  {{NAME}}
+  <div id="lines"></div>
+  <div id="cta"><div class="t">{{CTA}}</div><div class="c">{{CREDITS}}</div><div class="m"><span>Listen on</span><img src="assets/logo.svg" alt="MUKU"></div></div>
+ </div>
+ <audio id="song" src="assets/clip.wav" data-start="0" data-duration="{{DURATION}}" data-track-index="2" data-volume="1"></audio>
+</div>
+<script>
+const {amp:AMP,lines:LINES,reveal:REVEAL,end:END,duration:TOTAL,move:MOVE,lead:LEAD,introShift:SHIFT,cardIntro:CARD}={{DATA}};
+const tl=gsap.timeline({paused:true});
+// deterministic dust
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const P=Array.from({length:150},()=>({x:rnd()*1080,y:rnd()*1920,r:1+rnd()*rnd()*6,v:12+rnd()*40,p:rnd()*6.28,w:20+rnd()*50,a:.15+rnd()*.5}));
+const ctx=document.getElementById("dust").getContext("2d");
+function dust(t){const a=AMP[Math.min(AMP.length-1,Math.floor(t*30))]||0;ctx.clearRect(0,0,1080,1920);ctx.fillStyle="#fbf5dc";
+ for(const d of P){const y=((d.y-d.v*t)%1960+1960)%1960-20,x=d.x+Math.sin(t*.5+d.p)*d.w;ctx.globalAlpha=d.a*(.35+.65*a);ctx.beginPath();ctx.arc(x,y,d.r*(1+.5*a),0,6.283);ctx.fill()}ctx.globalAlpha=1}
+const clock={t:0};tl.to(clock,{t:TOTAL,duration:TOTAL,ease:"none",onUpdate:()=>dust(clock.t)},0);dust(0);
+tl.fromTo("#bg",{scale:1.05},{scale:1.25,duration:TOTAL,ease:"none"},0);
+// cover: full-bleed title card, then record sleeve on the chorus
+const CUT=REVEAL-.85;
+if(CARD){
+ // the art carries its own lettering: show it whole from the start so nothing is printed over it
+ tl.set("#intro",{opacity:0},0);tl.set("#veil",{opacity:0},0);
+ tl.fromTo("#cover",{scale:.325,y:-130},{scale:.335,y:-130,duration:CUT,ease:"none"},0);
+ tl.to("#cover",{scale:.37,y:-325,duration:.8,ease:"power3.inOut"},CUT);
+}else{
+ tl.fromTo("#intro",{scale:.86},{scale:.9,duration:CUT,ease:"none"},0);
+ tl.fromTo("#cover",{opacity:0,scale:.9,y:0},{opacity:1,duration:.25,ease:"none"},CUT-.1);
+ tl.to("#intro",{opacity:0,duration:.3},CUT+.15);
+ tl.to("#cover",{scale:.37,y:-325,duration:.8,ease:"power3.inOut"},CUT);
+ tl.to("#veil",{opacity:0,duration:.6},CUT);
+}
+tl.to("#cover",{scale:.39,duration:END-REVEAL-.4,ease:"none"},CUT+.82);
+tl.to("#cover",{scale:.335,y:-370,duration:.8,ease:"power3.inOut"},END-.35);
+tl.to("#hook",{opacity:0,y:-30,duration:.5,ease:"power2.in"},CUT-.75);
+if(document.getElementById("title"))tl.to("#title",{opacity:0,duration:.4,ease:"power2.in"},CUT-.2);
+if(document.getElementById("name")){tl.fromTo("#name",{opacity:0,y:40},{opacity:1,y:0,duration:.8,ease:"sine.inOut"},CUT+.2);tl.to("#name",{opacity:0,y:-60,duration:.6,ease:"sine.inOut"},END-.55)}
+// lyrics: one continuous scroll. At each change the leaving, rising and arriving lines share the same start, duration and ease.
+const box=document.getElementById("lines"), EASE="sine.inOut", N=LINES.length;
+const opening=LINES.findIndex(l=>l.t>=REVEAL-.01);
+const base=i=>LINES[i].t<REVEAL-.01?SHIFT:0;
+const high=i=>LINES[i].size*1.1*LINES[i].rows.length;
+const gap=i=>high(i)/2+high(i+1)*.35+33;            // current line i to next line i+1
+const away=i=>Math.max(96,(high(i)+high(i+1))/2-14);
+// Each change ends just after the line is sung and never starts before the previous change is over.
+const at=[0],fin=[0];
+for(let i=1;i<N;i++){const t=LINES[i].t,withCover=i===opening&&Math.abs(t-REVEAL)<.05;
+ fin[i]=t+(withCover?.05:MOVE-LEAD);at[i]=Math.max(fin[i]-(withCover?.85:MOVE),fin[i-1]);fin[i]=Math.max(fin[i],at[i]+.15)}
+const dur=i=>fin[i]-at[i];
+const NOW=i=>({opacity:1,y:base(i),scale:1,filter:"blur(0px)"});
+const NEXT=i=>({opacity:.42,y:base(i-1)+gap(i-1),scale:.7,filter:"blur(1.5px)"});
+LINES.forEach((l,i)=>{const el=document.createElement("div");el.className="line";el.id="l"+i;el.style.fontSize=l.size+"px";
+ for(const r of l.rows){const d=document.createElement("div");d.textContent=r;el.appendChild(d)}box.appendChild(el);
+ if(i===0)tl.set(el,NOW(0),0);
+ else{
+  if(i===1)tl.set(el,NEXT(1),0);
+  else tl.fromTo(el,{opacity:0,y:base(i-2)+gap(i-1)+70,scale:.6,filter:"blur(4px)"},{...NEXT(i),duration:dur(i-1),ease:EASE},at[i-1]);
+  tl.to(el,{...NOW(i),duration:dur(i),ease:EASE},at[i]);
+ }
+ const last=i===N-1;
+ tl.to(el,{opacity:0,y:last?base(i)-96:base(i+1)-away(i),scale:.86,filter:"blur(5px)",duration:last?.6:dur(i+1),ease:EASE},last?END-.55:at[i+1]);
+});
+tl.fromTo("#cta",{opacity:0,y:60},{opacity:1,y:0,duration:.7,ease:"power3.out"},END);
+window.__timelines=window.__timelines||{};window.__timelines["main"]=tl;
+</script></body></html>
