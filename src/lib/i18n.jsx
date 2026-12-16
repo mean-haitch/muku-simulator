@@ -11,7 +11,9 @@ const T = {
     langToggle: { ko: '한국어', en: 'English' },
 
     // Common
+    backBtn: '뒤로가기',
     daysLeft: (n) => `D-${n} 마감`,
+
     submit: '제출하기',
     uploading: '업로드 중...',
     uploaded: (name) => `${name} 업로드됨`,
@@ -101,6 +103,13 @@ const T = {
       cta: 'Export 및 정산 진행',
       minHint: (n) => `최소 3개 구간을 배치해야 Export할 수 있습니다 (${n}/3)`,
       shareLabel: (n) => `≈ ${n}% 지분`,
+      fromLabel: '시작',
+      toLabel: '끝',
+      secUnit: 's',
+      clipLength: (n) => `${n}s 클립`,
+      placedAt: (n) => `@ ${n}s`,
+      clickToPlace: '레인 클릭으로 배치',
+      placedCount: (n) => `${n}개 클립 배치됨`,
     },
 
     // Settlement
@@ -117,7 +126,10 @@ const T = {
       warning: 'Confirm 후 Bean 분배는 취소할 수 없습니다. 파일 다운로드는 Confirm 이후 활성화됩니다.',
       cta: 'Confirm & Bean 분배',
       confirmed: 'Bean 분배 완료!',
-      download: 'WAV 다운로드',
+      downloadAR: 'AR 버전 다운로드',
+      downloadAcapella: '아카펠라 버전 다운로드',
+      arDesc: 'MR + 보컬 믹스',
+      acapellaDesc: '보컬만',
     },
 
     // Done
@@ -236,6 +248,7 @@ const T = {
     roles: { producer: 'Producer', beatmaker: 'Beat Maker', topliner: 'Topliner', fan: 'Fan' },
     langToggle: { ko: '한국어', en: 'English' },
 
+    backBtn: 'Back',
     daysLeft: (n) => `${n}d left`,
     submit: 'Submit',
     uploading: 'Uploading...',
@@ -321,6 +334,13 @@ const T = {
       cta: 'Export & Proceed to Settlement',
       minHint: (n) => `Assign at least 3 sections to export (${n}/3)`,
       shareLabel: (n) => `≈ ${n}% share`,
+      fromLabel: 'Start',
+      toLabel: 'End',
+      secUnit: 's',
+      clipLength: (n) => `${n}s clip`,
+      placedAt: (n) => `@ ${n}s`,
+      clickToPlace: 'Click lane to place',
+      placedCount: (n) => `${n} clip(s) placed`,
     },
 
     settlement: {
@@ -336,7 +356,10 @@ const T = {
       warning: 'Bean distribution cannot be undone after Confirm. File download is unlocked after Confirm.',
       cta: 'Confirm & Distribute Bean',
       confirmed: 'Bean Distributed!',
-      download: 'Download WAV',
+      downloadAR: 'Download AR Version',
+      downloadAcapella: 'Download Acapella Version',
+      arDesc: 'MR + Vocal mix',
+      acapellaDesc: 'Vocal only',
     },
 
     doneTitle: 'Song Camp Complete!',

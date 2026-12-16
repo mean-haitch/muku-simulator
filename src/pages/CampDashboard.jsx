@@ -1,4 +1,4 @@
-import { Clock, CheckCircle2, Circle, ChevronRight, Bean } from 'lucide-react'
+import { Clock, CheckCircle2, Circle, ChevronRight, ChevronLeft, Bean } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useT } from '@/lib/i18n'
@@ -24,7 +24,7 @@ function StageItem({ stage, status, inProgressLabel }) {
   )
 }
 
-export default function CampDashboard({ camp, onGoToR1Select }) {
+export default function CampDashboard({ camp, onGoToR1Select, onBack }) {
   const t = useT()
   const c = t.dashboard
   const submissions = 7
@@ -34,6 +34,10 @@ export default function CampDashboard({ camp, onGoToR1Select }) {
     <div className="space-y-6">
       {/* Header */}
       <div>
+        <button onClick={onBack} className="flex items-center gap-1 text-xs text-white/40 hover:text-white/70 transition-colors mb-3">
+          <ChevronLeft className="w-3.5 h-3.5" />
+          {t.backBtn}
+        </button>
         <p className="text-xs text-white/40 uppercase tracking-widest mb-1">{c.roleLabel}</p>
         <h1 className="text-2xl font-bold truncate">{camp.title}</h1>
         <div className="flex items-center gap-3 mt-2">
