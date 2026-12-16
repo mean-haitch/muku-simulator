@@ -1,55 +1,123 @@
-import { useState } from 'react'
-import { Play, Pause, Download, ChevronRight, ChevronLeft, Sparkles, Volume2 } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { Play, Pause, Download, ChevronRight, ChevronLeft, Sparkles, Volume2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/lib/i18n'
 
-const SEGMENTS = ['Intro', 'Verse 1', 'Pre-Chorus', 'Chorus', 'Verse 2', 'Bridge', 'Outro']
+const TOTAL_DURATION = 200 // ~3:20
+
+const SEGMENT_MARKERS = [
+  { label: 'Intro',      start: 0,   end: 15  },
+  { label: 'Verse 1',    start: 15,  end: 45  },
+  { label: 'Pre',        start: 45,  end: 65  },
+  { label: 'Chorus',     start: 65,  end: 100 },
+  { label: 'Verse 2',    start: 100, end: 130 },
+  { label: 'Bridge',     start: 130, end: 150 },
+  { label: 'Outro',      start: 150, end: 165 },
+]
 
 const COLORS = [
-  'bg-violet-500/30 border-violet-500/50 text-violet-300',
-  'bg-pink-500/30 border-pink-500/50 text-pink-300',
-  'bg-blue-500/30 border-blue-500/50 text-blue-300',
-  'bg-emerald-500/30 border-emerald-500/50 text-emerald-300',
-  'bg-amber-500/30 border-amber-500/50 text-amber-300',
+  { bg: 'bg-violet-500/50', border: 'border-violet-400/70', card: 'bg-violet-500/20 border-violet-500/40', input: 'border-violet-500/50 focus:border-violet-400' },
+  { bg: 'bg-pink-500/50',   border: 'border-pink-400/70',   card: 'bg-pink-500/20 border-pink-500/40',     input: 'border-pink-500/50 focus:border-pink-400' },
+  { bg: 'bg-blue-500/50',   border: 'border-blue-400/70',   card: 'bg-blue-500/20 border-blue-500/40',     input: 'border-blue-500/50 focus:border-blue-400' },
+  { bg: 'bg-emerald-500/50',border: 'border-emerald-400/70',card: 'bg-emerald-500/20 border-emerald-500/40',input: 'border-emerald-500/50 focus:border-emerald-400' },
+  { bg: 'bg-amber-500/50',  border: 'border-amber-400/70',  card: 'bg-amber-500/20 border-amber-500/40',   input: 'border-amber-500/50 focus:border-amber-400' },
 ]
+
+function parseDuration(str) {
+  if (!str) return 168
+  const [m, s] = str.split(':').map(Number)
+  return m * 60 + (s || 0)
+}
+
+function formatSec(sec) {
+  const m = Math.floor(sec / 60)
+  const s = Math.floor(sec % 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
 
 export default function Editor({ camp, selectedTrack, topliners, onNext, onBack }) {
   const t = useT()
   const c = t.editor
-  const [assignments, setAssignments] = useState({})
-  const [dragOver, setDragOver] = useState(null)
-  const [dragging, setDragging] = useState(null)
+
+  // clips: { [linerId]: { liner, from, to, position } }
+  // position = null → not placed on timeline yet
+  const [clips, setClips] = useState(() =>
+    Object.fromEntries(topliners.map(l => [l.id, {
+      liner: l,
+      from: 0,
+      to: Math.min(30, parseDuration(l.duration)),
+      position: null,
+    }]))
+  )
+
+  const [dragging, setDragging] = useState(null) // { linerId, grabOffsetSec }
   const [isPlaying, setIsPlaying] = useState(false)
   const [mrOn, setMrOn] = useState(true)
   const [aiApplied, setAiApplied] = useState(false)
+  const timelineRef = useRef(null)
 
-  function assign(segment, liner) {
-    setAssignments(prev => ({ ...prev, [segment]: liner }))
+  function getTimelineSec(clientX) {
+    if (!timelineRef.current) return 0
+    const rect = timelineRef.current.getBoundingClientRect()
+    const x = Math.max(0, Math.min(clientX - rect.left, rect.width))
+    return (x / rect.width) * TOTAL_DURATION
   }
 
-  function handleDrop(segment) {
-    if (dragging) {
-      assign(segment, dragging)
-      setDragging(null)
-      setDragOver(null)
+  function updateClip(linerId, patch) {
+    setClips(prev => ({ ...prev, [linerId]: { ...prev[linerId], ...patch } }))
+  }
+
+  function setTrim(linerId, field, rawVal) {
+    const clip = clips[linerId]
+    const maxSec = parseDuration(clip.liner.duration)
+    let v = Math.max(0, Math.min(Number(rawVal), maxSec))
+    if (field === 'from') v = Math.min(v, clip.to - 1)
+    if (field === 'to')   v = Math.max(v, clip.from + 1)
+    updateClip(linerId, { [field]: v })
+  }
+
+  function handleLaneClick(e, linerId) {
+    if (dragging) return
+    const sec = getTimelineSec(e.clientX)
+    const clip = clips[linerId]
+    const dur = clip.to - clip.from
+    const position = Math.max(0, Math.min(sec - dur / 2, TOTAL_DURATION - dur))
+    updateClip(linerId, { position })
+  }
+
+  function handleClipMouseDown(e, linerId) {
+    e.stopPropagation()
+    const sec = getTimelineSec(e.clientX)
+    const clip = clips[linerId]
+    const grabOffset = sec - (clip.position ?? 0)
+    setDragging({ linerId, grabOffset })
+  }
+
+  useEffect(() => {
+    if (!dragging) return
+    function onMove(e) {
+      const sec = getTimelineSec(e.clientX)
+      const clip = clips[dragging.linerId]
+      const dur = clip.to - clip.from
+      const position = Math.max(0, Math.min(sec - dragging.grabOffset, TOTAL_DURATION - dur))
+      updateClip(dragging.linerId, { position })
     }
-  }
+    function onUp() { setDragging(null) }
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+    return () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp) }
+  }, [dragging, clips])
 
-  const assignedCount = Object.keys(assignments).length
-  const canExport = assignedCount >= 3
+  const placedClips = Object.values(clips).filter(cl => cl.position !== null)
+  const canExport = placedClips.length >= 1
 
-  const segDurations = { Intro: 15, 'Verse 1': 30, 'Pre-Chorus': 20, Chorus: 35, 'Verse 2': 30, Bridge: 20, Outro: 15 }
-  const totalAssigned = Object.entries(assignments).reduce((sum, [seg]) => sum + (segDurations[seg] || 25), 0)
-  const shareMap = {}
-  topliners.forEach(l => {
-    const secs = Object.entries(assignments)
-      .filter(([, v]) => v.id === l.id)
-      .reduce((sum, [seg]) => sum + (segDurations[seg] || 25), 0)
-    if (secs > 0) shareMap[l.id] = Math.round((secs / totalAssigned) * 100)
-  })
+  const totalUsed = placedClips.reduce((sum, cl) => sum + (cl.to - cl.from), 0)
+
+  function pct(sec) { return `${(sec / TOTAL_DURATION) * 100}%` }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Header */}
       <div>
         <button onClick={onBack} className="flex items-center gap-1 text-xs text-white/40 hover:text-white/70 transition-colors mb-3">
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -60,21 +128,118 @@ export default function Editor({ camp, selectedTrack, topliners, onNext, onBack 
         <p className="text-sm text-white/50 mt-1">{c.subtitle}</p>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        {/* Timeline — left 2/3 */}
-        <div className="col-span-2 space-y-4">
+      <div className="flex gap-4 items-start">
+        {/* ── Left: Topliner trim cards ── */}
+        <div className="w-48 shrink-0 space-y-2">
+          <p className="text-xs text-white/50 uppercase tracking-wider mb-1">{c.toplinerPanel}</p>
+          {topliners.map((liner, i) => {
+            const color = COLORS[i % COLORS.length]
+            const clip = clips[liner.id]
+            const maxSec = parseDuration(liner.duration)
+            const dur = clip.to - clip.from
+
+            return (
+              <div key={liner.id} className={`${color.card} border rounded-xl p-3 space-y-2.5`}>
+                <div>
+                  <p className="text-xs font-semibold">@{liner.liner}</p>
+                  <p className="text-[10px] text-white/40 mt-0.5">{liner.style} · {liner.duration}</p>
+                </div>
+
+                {/* Trim bar (visual) */}
+                <div className="relative h-1.5 bg-black/30 rounded-full overflow-hidden">
+                  <div
+                    className={`absolute h-full ${color.bg} rounded-full`}
+                    style={{
+                      left: `${(clip.from / maxSec) * 100}%`,
+                      width: `${((clip.to - clip.from) / maxSec) * 100}%`,
+                    }}
+                  />
+                </div>
+
+                {/* Trim inputs */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="space-y-0.5">
+                    <p className="text-[9px] text-white/30 uppercase tracking-wider">{c.fromLabel}</p>
+                    <div className="flex items-center gap-0.5">
+                      <input
+                        type="number"
+                        value={clip.from}
+                        min={0}
+                        max={clip.to - 1}
+                        onChange={e => setTrim(liner.id, 'from', e.target.value)}
+                        className={`w-full bg-black/20 border ${color.input} rounded px-1.5 py-1 text-[11px] text-white text-center focus:outline-none`}
+                      />
+                      <span className="text-[9px] text-white/30">{c.secUnit}</span>
+                    </div>
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-[9px] text-white/30 uppercase tracking-wider">{c.toLabel}</p>
+                    <div className="flex items-center gap-0.5">
+                      <input
+                        type="number"
+                        value={clip.to}
+                        min={clip.from + 1}
+                        max={maxSec}
+                        onChange={e => setTrim(liner.id, 'to', e.target.value)}
+                        className={`w-full bg-black/20 border ${color.input} rounded px-1.5 py-1 text-[11px] text-white text-center focus:outline-none`}
+                      />
+                      <span className="text-[9px] text-white/30">{c.secUnit}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="text-white/40">{c.clipLength(dur)}</span>
+                  {clip.position !== null
+                    ? <span className="text-white/50">{c.placedAt(Math.round(clip.position))}</span>
+                    : <span className="text-white/20">{c.clickToPlace}</span>}
+                </div>
+
+                {clip.position !== null && (
+                  <button
+                    onClick={() => updateClip(liner.id, { position: null })}
+                    className="w-full flex items-center justify-center gap-1 text-[10px] text-white/30 hover:text-white/60 transition-colors"
+                  >
+                    <X className="w-2.5 h-2.5" /> 제거
+                  </button>
+                )}
+              </div>
+            )
+          })}
+
+          {/* Share summary */}
+          {placedClips.length > 0 && (
+            <div className="pt-2 border-t border-white/8 space-y-1.5">
+              <p className="text-[10px] text-white/30 uppercase tracking-wider">지분 (사용 비율)</p>
+              {placedClips.map(cl => {
+                const i = topliners.findIndex(l => l.id === cl.liner.id)
+                const color = COLORS[i % COLORS.length]
+                const share = Math.round(((cl.to - cl.from) / totalUsed) * 100)
+                return (
+                  <div key={cl.liner.id} className="flex items-center justify-between text-[11px]">
+                    <span className="text-white/50">@{cl.liner.liner}</span>
+                    <span className={`font-medium ${color.border.replace('border-', 'text-').replace('/70', '')}`}>{share}%</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ── Right: Timeline ── */}
+        <div className="flex-1 space-y-3 min-w-0">
           {/* Playback bar */}
-          <div className="bg-white/5 border border-white/8 rounded-xl p-4 flex items-center gap-4">
+          <div className="bg-white/5 border border-white/8 rounded-xl p-3 flex items-center gap-3">
             <button
               onClick={() => setIsPlaying(p => !p)}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
             >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
             </button>
             <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
               <div className="h-full bg-violet-500 rounded-full" style={{ width: isPlaying ? '35%' : '0%', transition: 'width 0.3s' }} />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Volume2 className="w-3.5 h-3.5 text-white/40" />
               <span className="text-xs text-white/40">{c.mrLabel}</span>
               <button
@@ -86,53 +251,74 @@ export default function Editor({ camp, selectedTrack, topliners, onNext, onBack 
             </div>
           </div>
 
-          {/* Segment timeline */}
-          <div className="space-y-2">
-            {SEGMENTS.map(seg => {
-              const assignedLiner = assignments[seg]
-              const colorIdx = assignedLiner ? topliners.findIndex(l => l.id === assignedLiner.id) % COLORS.length : -1
+          {/* Timeline area */}
+          <div ref={timelineRef} className="space-y-1.5 select-none">
+            {/* Time ruler */}
+            <div className="relative h-4 mx-0">
+              {[0, 50, 100, 150, 200].map(sec => (
+                <span
+                  key={sec}
+                  className="absolute text-[9px] text-white/20 -translate-x-1/2"
+                  style={{ left: pct(sec) }}
+                >
+                  {formatSec(sec)}
+                </span>
+              ))}
+            </div>
+
+            {/* MR segment track */}
+            <div className="relative h-7 rounded-lg overflow-hidden bg-white/3 border border-white/8">
+              {SEGMENT_MARKERS.map((seg, i) => (
+                <div
+                  key={seg.label}
+                  style={{ left: pct(seg.start), width: pct(seg.end - seg.start) }}
+                  className={`absolute h-full flex items-center justify-center border-r border-white/10 text-[9px] text-white/50 ${i % 2 === 0 ? 'bg-white/4' : 'bg-white/8'}`}
+                >
+                  {seg.label}
+                </div>
+              ))}
+              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-white/20">MR</span>
+            </div>
+
+            {/* Topliner lanes */}
+            {topliners.map((liner, i) => {
+              const color = COLORS[i % COLORS.length]
+              const clip = clips[liner.id]
+              const dur = clip.to - clip.from
 
               return (
                 <div
-                  key={seg}
-                  onDragOver={e => { e.preventDefault(); setDragOver(seg) }}
-                  onDragLeave={() => setDragOver(null)}
-                  onDrop={() => handleDrop(seg)}
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${
-                    dragOver === seg
-                      ? 'border-violet-500/60 bg-violet-500/10'
-                      : assignedLiner
-                        ? `${COLORS[colorIdx >= 0 ? colorIdx : 0]} border`
-                        : 'bg-white/3 border-white/8 border-dashed'
-                  }`}
+                  key={liner.id}
+                  className="relative h-10 bg-white/3 border border-white/8 rounded-lg overflow-hidden cursor-crosshair hover:border-white/14 transition-colors"
+                  onClick={e => handleLaneClick(e, liner.id)}
                 >
-                  <span className="text-xs text-white/40 w-20 shrink-0">{seg}</span>
-                  <div className="flex-1">
-                    {assignedLiner ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium">@{assignedLiner.liner}</span>
-                        <button
-                          onClick={() => setAssignments(p => { const n = {...p}; delete n[seg]; return n })}
-                          className="text-[10px] text-white/30 hover:text-white/60"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-white/20">{c.dropHint}</span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-white/30 shrink-0">{segDurations[seg]}s</span>
+                  {/* Lane label */}
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] text-white/15 pointer-events-none z-0">
+                    @{liner.liner}
+                  </span>
+
+                  {/* Placed clip */}
+                  {clip.position !== null && (
+                    <div
+                      style={{ left: pct(clip.position), width: pct(dur) }}
+                      className={`absolute top-1 bottom-1 ${color.bg} ${color.border} border rounded flex items-center justify-center cursor-grab active:cursor-grabbing z-10`}
+                      onMouseDown={e => handleClipMouseDown(e, liner.id)}
+                    >
+                      <span className="text-[9px] text-white/80 font-medium pointer-events-none px-1 truncate">
+                        {dur}s
+                      </span>
+                    </div>
+                  )}
                 </div>
               )
             })}
           </div>
 
           {/* AI Mixing */}
-          {assignedCount >= 2 && (
+          {placedClips.length >= 2 && (
             <button
               onClick={() => setAiApplied(true)}
-              className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl border text-sm transition-all ${
+              className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm transition-all ${
                 aiApplied
                   ? 'border-green-500/30 bg-green-500/10 text-green-400'
                   : 'border-violet-500/30 bg-violet-600/10 text-violet-400 hover:bg-violet-600/20'
@@ -143,35 +329,10 @@ export default function Editor({ camp, selectedTrack, topliners, onNext, onBack 
             </button>
           )}
         </div>
-
-        {/* Topliner panel — right 1/3 */}
-        <div className="space-y-3">
-          <p className="text-xs text-white/50 uppercase tracking-wider">{c.toplinerPanel}</p>
-          {topliners.map((liner, i) => (
-            <div
-              key={liner.id}
-              draggable
-              onDragStart={() => setDragging(liner)}
-              className={`${COLORS[i % COLORS.length]} border rounded-lg p-3 cursor-grab active:cursor-grabbing select-none`}
-            >
-              <p className="text-xs font-medium">@{liner.liner}</p>
-              <p className="text-[10px] text-white/50 mt-0.5">{liner.style} · {liner.duration}</p>
-              {shareMap[liner.id] && (
-                <p className="text-[10px] mt-1 text-white/70">{c.shareLabel(shareMap[liner.id])}</p>
-              )}
-            </div>
-          ))}
-
-          <div className="pt-2 border-t border-white/8 space-y-1.5">
-            <p className="text-xs text-white/30">배치 현황</p>
-            <p className="text-sm font-bold">{assignedCount} / {SEGMENTS.length}</p>
-            <p className="text-xs text-white/40">{c.assignedLabel}</p>
-          </div>
-        </div>
       </div>
 
       <Button
-        onClick={() => canExport && onNext(assignments)}
+        onClick={() => canExport && onNext(clips)}
         disabled={!canExport}
         variant="primary"
         size="lg"
@@ -183,7 +344,7 @@ export default function Editor({ camp, selectedTrack, topliners, onNext, onBack 
       </Button>
 
       {!canExport && (
-        <p className="text-center text-xs text-white/30">{c.minHint(assignedCount)}</p>
+        <p className="text-center text-xs text-white/30">클립을 최소 1개 이상 타임라인에 배치해야 Export할 수 있습니다</p>
       )}
     </div>
   )

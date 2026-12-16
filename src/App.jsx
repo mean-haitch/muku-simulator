@@ -3,6 +3,7 @@ import './index.css'
 import { LangProvider, useT } from './lib/i18n'
 import Layout from './components/Layout'
 import DevPanel from './components/DevPanel'
+import Home, { ACTIVE_CAMP } from './pages/Home'
 
 // Producer pages
 import CampCreate from './pages/CampCreate'
@@ -27,20 +28,23 @@ function AppInner() {
   const t = useT()
   const [role, setRole] = useState('producer')
 
+  // ── Top-level nav ──
+  const [topPage, setTopPage] = useState('home') // 'home' | 'camp'
+
   // ── Producer state ──
-  const [producerPage, setProducerPage] = useState('create')
+  const [producerPage, setProducerPage] = useState('dashboard')
   const [beanBalance, setBeanBalance] = useState(1200)
-  const [camp, setCamp] = useState(null)
+  const [camp, setCamp] = useState(ACTIVE_CAMP)
   const [selectedTrack, setSelectedTrack] = useState(null)
   const [selectedTopliners, setSelectedTopliners] = useState([])
   const [assignments, setAssignments] = useState({})
 
   // ── Beat Maker state ──
-  const [bmPage, setBmPage] = useState('brief')  // brief | waiting
+  const [bmPage, setBmPage] = useState('brief')
   const [bmTrack, setBmTrack] = useState(null)
 
   // ── Topliner state ──
-  const [tlPage, setTlPage] = useState('brief')  // brief | waiting
+  const [tlPage, setTlPage] = useState('brief')
   const [tlSubmission, setTlSubmission] = useState(null)
   const [tlWaitStatus, setTlWaitStatus] = useState('waiting_edit')
 
@@ -51,9 +55,18 @@ function AppInner() {
     setProducerPage('dashboard')
   }
 
-  // ── Role switch: reset sub-page ──
+  // ── Enter camp from home ──
+  function handleEnterCamp() {
+    if (role === 'producer') setProducerPage('dashboard')
+    if (role === 'beatmaker') setBmPage('brief')
+    if (role === 'topliner') setTlPage('brief')
+    setTopPage('camp')
+  }
+
+  // ── Role switch: go back to home ──
   function handleRoleChange(newRole) {
     setRole(newRole)
+    setTopPage('home')
   }
 
   const beanForLayout = role === 'producer' ? beanBalance : role === 'beatmaker' ? 0 : role === 'topliner' ? 83 : null
@@ -62,23 +75,37 @@ function AppInner() {
     <>
       <Layout beanBalance={beanForLayout}>
 
+        {/* ══════ HOME ══════ */}
+        {topPage === 'home' && (
+          <Home role={role} onEnterCamp={handleEnterCamp} />
+        )}
+
         {/* ══════ PRODUCER ══════ */}
-        {role === 'producer' && (
+        {topPage === 'camp' && role === 'producer' && (
           <>
             {producerPage === 'create' && (
               <CampCreate onNext={handleCampCreate} beanBalance={beanBalance} />
             )}
             {producerPage === 'dashboard' && camp && (
-              <CampDashboard camp={camp} onGoToR1Select={() => setProducerPage('r1select')} />
+              <CampDashboard
+                camp={camp}
+                onGoToR1Select={() => setProducerPage('r1select')}
+                onBack={() => setTopPage('home')}
+              />
             )}
             {producerPage === 'r1select' && camp && (
-              <R1Select camp={camp} onNext={track => { setSelectedTrack(track); setProducerPage('r2select') }} />
+              <R1Select
+                camp={camp}
+                onNext={track => { setSelectedTrack(track); setProducerPage('r2select') }}
+                onBack={() => setProducerPage('dashboard')}
+              />
             )}
             {producerPage === 'r2select' && camp && selectedTrack && (
               <R2Select
                 camp={camp}
                 selectedTrack={selectedTrack}
                 onNext={liners => { setSelectedTopliners(liners); setProducerPage('editor') }}
+                onBack={() => setProducerPage('r1select')}
               />
             )}
             {producerPage === 'editor' && camp && selectedTrack && (
@@ -97,6 +124,7 @@ function AppInner() {
                 topliners={selectedTopliners}
                 assignments={assignments}
                 onConfirm={() => setProducerPage('done')}
+                onBack={() => setProducerPage('editor')}
               />
             )}
             {producerPage === 'done' && (
@@ -111,10 +139,10 @@ function AppInner() {
                   <p className="text-white/50 mt-2">{t.doneSubtitle}</p>
                 </div>
                 <button
-                  onClick={() => { setProducerPage('create'); setCamp(null); setBeanBalance(1200) }}
+                  onClick={() => setTopPage('home')}
                   className="text-violet-400 text-sm hover:underline"
                 >
-                  {t.newCamp}
+                  홈으로 돌아가기
                 </button>
               </div>
             )}
@@ -122,28 +150,31 @@ function AppInner() {
         )}
 
         {/* ══════ BEAT MAKER ══════ */}
-        {role === 'beatmaker' && (
+        {topPage === 'camp' && role === 'beatmaker' && (
           <>
             {bmPage === 'brief' && (
               <BeatMakerCampBrief
                 onSubmit={track => { setBmTrack(track); setBmPage('waiting') }}
+                onBack={() => setTopPage('home')}
               />
             )}
             {bmPage === 'waiting' && (
               <BeatMakerWaiting
                 track={bmTrack}
                 onReset={() => setBmPage('brief')}
+                onBack={() => setTopPage('home')}
               />
             )}
           </>
         )}
 
         {/* ══════ TOPLINER ══════ */}
-        {role === 'topliner' && (
+        {topPage === 'camp' && role === 'topliner' && (
           <>
             {tlPage === 'brief' && (
               <ToplinerCampBrief
                 onSubmit={sub => { setTlSubmission(sub); setTlPage('waiting') }}
+                onBack={() => setTopPage('home')}
               />
             )}
             {tlPage === 'waiting' && (
@@ -151,13 +182,16 @@ function AppInner() {
                 submission={tlSubmission}
                 status={tlWaitStatus}
                 onReset={s => s ? setTlWaitStatus(s) : setTlPage('brief')}
+                onBack={() => setTopPage('home')}
               />
             )}
           </>
         )}
 
         {/* ══════ FAN ══════ */}
-        {role === 'fan' && <FanCampView />}
+        {topPage === 'camp' && role === 'fan' && (
+          <FanCampView onBack={() => setTopPage('home')} />
+        )}
 
       </Layout>
 
