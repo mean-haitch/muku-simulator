@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Play, Heart, Check, ChevronRight, Pause } from 'lucide-react'
+import { Play, Heart, Check, ChevronRight, ChevronLeft, Pause } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useT } from '@/lib/i18n'
@@ -55,7 +55,7 @@ function TrackRow({ track, selected, playing, onSelect, onPlay }) {
   )
 }
 
-export default function R1Select({ camp, onNext }) {
+export default function R1Select({ camp, onNext, onBack }) {
   const t = useT()
   const c = t.r1
   const [selectedId, setSelectedId] = useState(null)
@@ -70,6 +70,10 @@ export default function R1Select({ camp, onNext }) {
   return (
     <div className="space-y-6">
       <div>
+        <button onClick={onBack} className="flex items-center gap-1 text-xs text-white/40 hover:text-white/70 transition-colors mb-3">
+          <ChevronLeft className="w-3.5 h-3.5" />
+          {t.backBtn}
+        </button>
         <p className="text-xs text-white/40 uppercase tracking-widest mb-1">{c.roleLabel}</p>
         <h1 className="text-2xl font-bold">{camp.title}</h1>
         <p className="text-sm text-white/50 mt-1">{c.subtitle(TRACKS.length)}</p>

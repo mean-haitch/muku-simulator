@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Clock, Heart, Users, CheckCircle2, XCircle, Music } from 'lucide-react'
+import { Clock, Heart, Users, CheckCircle2, XCircle, Music, ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useT } from '@/lib/i18n'
 
-export default function BeatMakerWaiting({ track, onReset }) {
+export default function BeatMakerWaiting({ track, onReset, onBack }) {
   const t = useT()
   const c = t.bmWait
   const [status, setStatus] = useState('waiting')
@@ -13,6 +13,10 @@ export default function BeatMakerWaiting({ track, onReset }) {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
+        <button onClick={onBack} className="flex items-center gap-1 text-xs text-white/40 hover:text-white/70 transition-colors mb-3">
+          <ChevronLeft className="w-3.5 h-3.5" />
+          {t.backBtn}
+        </button>
         <p className="text-xs text-white/40 uppercase tracking-widest mb-1">{c.roleLabel}</p>
         <h1 className="text-2xl font-bold">{t.mock.campTitle}</h1>
         <p className="text-sm text-white/50 mt-1">{c.subtitle}</p>
