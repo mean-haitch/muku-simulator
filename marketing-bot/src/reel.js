@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { openSync } from 'fontkit'
 import sharp from 'sharp'
 import { checkVideo, cutClip, run } from './audio.js'
-import { ROOT } from './config.js'
+import { ROOT, VIDEO_BITRATE } from './config.js'
 
 const TEMPLATE = path.join(ROOT, 'templates/track-reel')
 const HYPERFRAMES = path.join(ROOT, 'node_modules/hyperframes/bin/hyperframes.mjs')
@@ -211,7 +211,7 @@ export async function renderReel({ analysis, lines, clipFrom, plan, spec, track,
     }))
     const file = `${randomUUID()}.mp4`
     const made = path.join(dir, 'out.mp4')
-    await run(process.execPath, [HYPERFRAMES, 'render', '--fps', '30', '--quality', 'high', '--output', made], {
+    await run(process.execPath, [HYPERFRAMES, 'render', '--fps', '30', '--quality', 'high', '--video-bitrate', VIDEO_BITRATE, '--output', made], {
       label: '영상 렌더링', cwd: dir, timeout: 900_000,
       env: { HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1', HYPERFRAMES_NO_UPDATE_CHECK: '1' },
     })

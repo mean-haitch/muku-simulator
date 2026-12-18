@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { frames, run } from '../audio.js'
-import { ROOT } from '../config.js'
+import { ROOT, VIDEO_BITRATE } from '../config.js'
 import { KEY, PREVIEW_BYTES, duration } from '../materials.js'
 
 // 미리보기는 힉스필드 생성물, 팀이 지정한 드라이브 폴더 파일, 나머지 순으로 보여 준다.
@@ -57,7 +57,7 @@ window.__timelines["main"] = tl;
     } catch { /* 검사 결과를 못 읽으면 렌더링 결과로 판단한다 */ }
     const made = path.join(dir, 'out.mp4')
     try {
-      await run(process.execPath, [HYPERFRAMES, 'render', '--fps', '30', '--quality', 'high', '--output', made], { label: '영상 렌더링', cwd: dir, timeout: 900_000, env: ENV })
+      await run(process.execPath, [HYPERFRAMES, 'render', '--fps', '30', '--quality', 'high', '--video-bitrate', VIDEO_BITRATE, '--output', made], { label: '영상 렌더링', cwd: dir, timeout: 900_000, env: ENV })
     } catch (err) {
       return { file: null, issues: [...issues, `렌더링 실패: ${err.detail || err.message}`.slice(0, 1500)] }
     }

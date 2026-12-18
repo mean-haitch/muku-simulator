@@ -90,8 +90,8 @@ const SlideRevisionSchema = (spec) => z.object({
 
 // ── 자유 디자인: 인스타 틀 없이 요청받은 것을 그린다 ──
 const freeImage = {
-  width: z.number().int().min(64).max(2400).describe('가로 px'),
-  height: z.number().int().min(64).max(2400).describe('세로 px'),
+  width: z.number().int().min(64).max(1920).describe('가로 px. 1080p 이하'),
+  height: z.number().int().min(64).max(1920).describe('세로 px. 1080p 이하'),
   background: z.string().describe('배경색 #RRGGBB, 또는 투명 배경이면 transparent'),
   html: z.string(),
   alt: z.string().describe('무엇을 그렸는지 한 문장'),
@@ -117,7 +117,7 @@ const FreeRevisionSchema = z.object({
 })
 
 const freeRules = (spec) => `HTML 규칙:
-- 이미지 한 장은 width×height px 화면이다. 크기는 요청에 맞게 정한다. 아이콘이나 로고 시안은 1024×1024, 프로필 이미지는 1080×1080, 배너나 썸네일은 1920×1080, 세로 포스터는 1080×1350이 기본이다. 요청에 크기가 있으면 그대로 쓴다.
+- 이미지 한 장은 width×height px 화면이다. 크기는 요청에 맞게 정한다. 아이콘이나 로고 시안은 1024×1024, 프로필 이미지는 1080×1080, 배너나 썸네일은 1920×1080, 세로 포스터는 1080×1350이 기본이다. 요청에 크기가 있으면 그대로 쓰되, 1080p(짧은 변 1080px, 긴 변 1920px)를 넘으면 비율을 지켜 그 안으로 줄인다.
 - 화면 안에 들어갈 조각만 쓴다. html, head, body 태그와 스크립트는 쓰지 않는다. 요소는 position:absolute로 놓고 인라인 스타일이나 <style>을 쓴다. 도형과 일러스트는 <svg>로 정성껏 그린다.
 - 글꼴은 Pretendard(굵기 500, 700)만 있다. 글자가 없어도 된다.
 - 바깥 이미지 주소는 쓸 수 없다. 드라이브 에셋은 <img src="drive:파일ID">, 아래 materials의 image 소재는 <img src="sm:thumb">나 <img src="file:1">처럼 키를 그대로 쓴다. 팀이 드라이브 폴더를 지정했으면(materials에 "팀이 지정한 드라이브 폴더") 그 사진을 주 소재로 쓴다.
@@ -145,8 +145,8 @@ facts는 공식 자료다. 여기와 부탁에 없는 사실(날짜, 상금, 조
 // ── 자유 영상: HyperFrames(HTML+GSAP)로 만든다 ──
 const freeClip = {
   name: z.string().describe('파일 이름에 쓸 짧은 영문, 예: instagram-9x16'),
-  width: z.number().int().min(240).max(2160),
-  height: z.number().int().min(240).max(2160),
+  width: z.number().int().min(240).max(1920).describe('가로 px. 1080p 이하'),
+  height: z.number().int().min(240).max(1920).describe('세로 px. 1080p 이하'),
   duration: z.number().min(1).max(90).describe('초'),
   background: z.string().describe('바탕색 #RRGGBB'),
   html: z.string().describe('합성 화면 안에 들어갈 마크업'),
@@ -174,7 +174,7 @@ const FreeVideoRevisionSchema = z.object({
 })
 
 const videoRules = (spec) => `영상 규칙 (HyperFrames: HTML을 프레임마다 찍어 영상으로 만든다):
-- 영상 하나는 width×height px, duration초. 인스타 릴스·스토리·틱톡은 1080×1920, X·유튜브는 1920×1080, 정사각 피드는 1080×1080이 기본이다. 요청에 길이와 크기가 있으면 그대로 쓴다. 여러 플랫폼용이면 크기마다 영상을 따로 만든다(크기가 같은 플랫폼은 하나로 같이 쓴다).
+- 영상 하나는 width×height px, duration초. 인스타 릴스·스토리·틱톡은 1080×1920, X·유튜브는 1920×1080, 정사각 피드는 1080×1080이 기본이다. 요청에 길이와 크기가 있으면 그대로 쓰되, 크기가 1080p(짧은 변 1080px, 긴 변 1920px)를 넘으면 비율을 지켜 그 안으로 줄인다. 여러 플랫폼용이면 크기마다 영상을 따로 만든다(크기가 같은 플랫폼은 하나로 같이 쓴다).
 - html은 화면 안에 들어갈 요소만 쓴다. html, head, body, script 태그는 쓰지 않는다. 모든 요소는 position:absolute로 놓는다. 화면 전체를 덮는 바탕은 inset:0인 div로 만든다.
 - 정해진 시간에만 보이는 장면은 class="clip"에 data-start(초), data-duration(초), data-track-index(정수)를 단다. 시간이 겹치는 clip은 track 번호를 다르게 한다. 장면 안의 작은 요소는 clip이 아니어도 된다.
 - 영상 소재: <video id="v1" src="sm:hero-mobile" muted playsinline data-start="0" data-duration="5" data-media-start="3" data-track-index="1" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>. data-media-start는 소재의 몇 초부터 쓸지다. 소재 길이를 넘기지 않는다.

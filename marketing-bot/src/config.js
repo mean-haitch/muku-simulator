@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { folderIdOf } from './drive.js'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// 배너·영상 규격은 content-design/brand.md의 '파일 규격'과 같다.
+export const VIDEO_BITRATE = '3M'
 
 // 콘솔이 주는 "키ID:시크릿" 한 줄을 HF_CREDENTIALS나 HF_API_KEY_SECRET에 통째로 넣어도 읽는다.
 export function hfKeys(env) {
